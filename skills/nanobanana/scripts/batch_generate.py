@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Batch image generation using Nano Banana (auto-selects Pro or 2 based on complexity).
+Batch image generation using Nano Banana (default: Nano Banana 3).
 
 Usage:
     python batch_generate.py "pixel art logo" -n 20 -d ./logos -p logo
     python batch_generate.py "product photo" -n 10 --ratio 1:1 --size 4K
+    python batch_generate.py "sticker" -n 8 --background transparent
     python batch_generate.py "landscape" -n 20 --parallel 5
 
 Environment Variables:
@@ -22,31 +23,35 @@ from threading import Lock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from generate import generate_image, VALID_ASPECT_RATIOS, VALID_SIZES, disable_ssl_verification
+from generate import (  # noqa: E402
+    _FORMAT_EXT,
+    add_common_arguments,
+    disable_ssl_verification,
+    generate_image,
+    resolve_model,
+)
 
 _print_lock = Lock()
 
 
-def _worker(args_tuple: tuple) -> dict:
+def _worker(task: dict) -> dict:
     """Generate a single image (thread worker)."""
-    idx, total, filepath, prompt, aspect_ratio, image_size, use_search, verbose, no_ssl_verify = args_tuple
+    idx, total, filepath = task["index"], task["total"], task["filepath"]
+    verbose = task["verbose"]
 
     result = generate_image(
-        prompt=prompt,
+        prompt=task["prompt"],
         output_path=str(filepath),
-        aspect_ratio=aspect_ratio,
-        image_size=image_size,
-        use_search=use_search,
         verbose=False,
-        no_ssl_verify=no_ssl_verify,
+        **task["options"],
     )
     result["index"] = idx
-    result["filename"] = filepath.name
+    result["filename"] = Path(result["path"]).name if result.get("path") else filepath.name
 
     if verbose:
         with _print_lock:
             status = "OK" if result["success"] else f"FAILED: {result['error']}"
-            print(f"[{idx}/{total}] {filepath.name}: {status}")
+            print(f"[{idx}/{total}] {result['filename']}: {status}")
 
     return result
 
@@ -59,6 +64,13 @@ def batch_generate(
     aspect_ratio: str | None = None,
     image_size: str | None = None,
     use_search: bool = False,
+    use_image_search: bool = False,
+    model: str | None = None,
+    force_pro: bool = False,
+    background: str | None = None,
+    thinking: str | None = None,
+    output_format: str | None = None,
+    quality: int | None = None,
     delay: float = 3.0,
     parallel: int = 1,
     verbose: bool = True,
@@ -67,17 +79,24 @@ def batch_generate(
     """Generate multiple images with sequential naming.
 
     Args:
-        prompt:         Text description for image generation.
-        count:          Number of images to generate.
-        output_dir:     Directory to save images.
-        prefix:         Filename prefix.
-        aspect_ratio:   Aspect ratio (e.g. "1:1", "16:9").
-        image_size:     Resolution: "1K", "2K", or "4K".
-        use_search:     Enable Google Search grounding.
-        delay:          Seconds between sequential generations.
-        parallel:       Number of concurrent requests (1 = sequential).
-        verbose:        Print progress.
-        no_ssl_verify:  Disable SSL certificate verification.
+        prompt:           Text description for image generation.
+        count:            Number of images to generate.
+        output_dir:       Directory to save images.
+        prefix:           Filename prefix.
+        aspect_ratio:     Aspect ratio (e.g. "1:1", "16:9").
+        image_size:       "1K", "2K", "4K", "8K" or "WIDTHxHEIGHT".
+        use_search:       Enable Google Search grounding.
+        use_image_search: Enable Google Image Search grounding.
+        model:            Model alias or ID (default: Nano Banana 3).
+        force_pro:        Use Nano Banana Pro.
+        background:       "auto", "transparent" or "opaque".
+        thinking:         "minimal", "medium" or "high".
+        output_format:    "png", "jpeg" or "webp" (default: png).
+        quality:          JPEG / WebP quality 1-100.
+        delay:            Seconds between sequential generations.
+        parallel:         Number of concurrent requests (1 = sequential).
+        verbose:          Print progress.
+        no_ssl_verify:    Disable SSL certificate verification.
 
     Returns:
         List of result dicts.
@@ -87,47 +106,88 @@ def batch_generate(
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
 
+    fmt = (output_format or "png").lower()
+    if fmt == "jpg":
+        fmt = "jpeg"
+    if background and background.lower() == "transparent":
+        fmt = "png"
+    ext = _FORMAT_EXT[fmt]
+
     if verbose:
         print(f"Generating {count} images...")
+        print(f"Model: {resolve_model(model, force_pro)}")
         print(f"Prompt: {prompt}")
-        print(f"Output: {output_dir}/{prefix}-XX.png")
-        if aspect_ratio:
-            print(f"Aspect ratio: {aspect_ratio}")
-        if image_size:
-            print(f"Size: {image_size}")
+        print(f"Output: {output_dir}/{prefix}-XX{ext}")
+        for label, value in (
+            ("Aspect ratio", aspect_ratio),
+            ("Size", image_size),
+            ("Background", background),
+            ("Thinking", thinking),
+        ):
+            if value:
+                print(f"{label}: {value}")
         if parallel > 1:
             print(f"Parallel workers: {parallel}")
         print()
 
+    options = {
+        "aspect_ratio": aspect_ratio,
+        "image_size": image_size,
+        "use_search": use_search,
+        "use_image_search": use_image_search,
+        "model": model,
+        "force_pro": force_pro,
+        "background": background,
+        "thinking": thinking,
+        "output_format": fmt,
+        "quality": quality,
+        "no_ssl_verify": no_ssl_verify,
+    }
+
     tasks = []
+    width = len(str(count))
     for i in range(1, count + 1):
-        fname = f"{prefix}-{str(i).zfill(len(str(count)))}.png"
-        tasks.append(
-            (i, count, out / fname, prompt, aspect_ratio, image_size, use_search, verbose, no_ssl_verify)
-        )
+        tasks.append({
+            "index": i,
+            "total": count,
+            "filepath": out / f"{prefix}-{str(i).zfill(width)}{ext}",
+            "prompt": prompt,
+            "options": options,
+            "verbose": verbose,
+        })
 
     results: list[dict] = []
 
+    def _failed(t: dict, exc: Exception) -> dict:
+        if verbose:
+            with _print_lock:
+                print(f"[{t['index']}/{count}] {t['filepath'].name}: FAILED: {exc}")
+        return {
+            "success": False,
+            "error": str(exc),
+            "path": None,
+            "paths": [],
+            "text": None,
+            "metadata": None,
+            "index": t["index"],
+            "filename": t["filepath"].name,
+        }
+
     if parallel > 1:
         with ThreadPoolExecutor(max_workers=parallel) as pool:
-            futures = [pool.submit(_worker, t) for t in tasks]
+            futures = {pool.submit(_worker, t): t for t in tasks}
             for fut in as_completed(futures):
                 try:
                     results.append(fut.result())
-                except Exception as exc:
-                    results.append({
-                        "success": False,
-                        "error": str(exc),
-                        "path": None,
-                        "text": None,
-                        "metadata": None,
-                        "index": 0,
-                        "filename": "unknown",
-                    })
+                except Exception as exc:  # noqa: BLE001
+                    results.append(_failed(futures[fut], exc))
     else:
         for t in tasks:
-            results.append(_worker(t))
-            if t[0] < count and delay > 0:
+            try:
+                results.append(_worker(t))
+            except Exception as exc:  # noqa: BLE001
+                results.append(_failed(t, exc))
+            if t["index"] < count and delay > 0:
                 time.sleep(delay)
 
     results.sort(key=lambda r: r["index"])
@@ -143,14 +203,15 @@ def batch_generate(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Batch generate images using Nano Banana (auto-selects Pro or 2)",
+        description="Batch generate images using Nano Banana (default: Nano Banana 3)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 Examples:
   %(prog)s "pixel art logo" -n 20 -d ./logos -p logo
   %(prog)s "product photo" -n 10 --ratio 1:1 --size 4K
+  %(prog)s "die-cut sticker of a fox" -n 8 --background transparent
   %(prog)s "landscape painting" -n 5 --ratio 16:9 --delay 5
-  %(prog)s "icon set" -n 20 --parallel 5
+  %(prog)s "icon set" -n 20 --parallel 5 --thinking minimal
 """,
     )
 
@@ -161,12 +222,7 @@ Examples:
     )
     parser.add_argument("-d", "--dir", default="./nanobanana-images", help="Output directory")
     parser.add_argument("-p", "--prefix", default="image", help="Filename prefix")
-    parser.add_argument("-r", "--ratio", choices=VALID_ASPECT_RATIOS, help="Aspect ratio")
-    parser.add_argument(
-        "-s", "--size", choices=["1K", "2K", "4K", "1k", "2k", "4k"],
-        help="Output resolution",
-    )
-    parser.add_argument("--search", action="store_true", help="Enable Google Search grounding")
+    add_common_arguments(parser)
     parser.add_argument(
         "--delay", type=float, default=3.0,
         help="Delay between sequential generations (default: 3s)",
@@ -176,11 +232,6 @@ Examples:
         help="Concurrent requests (default: 1, max recommended: 5)",
     )
     parser.add_argument("-q", "--quiet", action="store_true", help="Suppress progress")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
-    parser.add_argument(
-        "--no-ssl-verify", action="store_true",
-        help="Disable SSL certificate verification (for proxies or self-signed certs)",
-    )
 
     args = parser.parse_args()
 
@@ -190,8 +241,15 @@ Examples:
         output_dir=args.dir,
         prefix=args.prefix,
         aspect_ratio=args.ratio,
-        image_size=args.size.upper() if args.size else None,
+        image_size=args.size,
         use_search=args.search,
+        use_image_search=args.image_search,
+        model=args.model,
+        force_pro=args.pro,
+        background=args.background,
+        thinking=args.thinking,
+        output_format=args.output_format,
+        quality=args.quality,
         delay=args.delay,
         parallel=args.parallel,
         verbose=not args.quiet,

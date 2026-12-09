@@ -1,7 +1,7 @@
 {
   "name": "nanobanana",
-  "version": "1.1.0",
-  "description": "Generate and edit images using Google Gemini (Nano Banana Pro / Nano Banana 2.1). Auto-selects model by complexity. Supports text-to-image, image editing, aspect ratios, 1K/2K/4K output, and batch generation. Works with Gemini Developer API and Vertex AI.",
+  "version": "2.0.0",
+  "description": "Generate and edit images using Google Gemini Nano Banana 3 (Pro / 2.1 / 2 selectable). Supports text-to-image, image editing, aspect ratios 1:8 to 8:1, 1K/2K/4K/8K output, transparent backgrounds, hard-mask editing, layer decomposition, upscaling, editable SVG, thinking levels, and batch generation. Works with Gemini Developer API and Vertex AI.",
   "author": {
     "name": "danishi"
   },
@@ -16,7 +16,12 @@
     "gemini image",
     "AI image",
     "image editing",
-    "batch generation"
+    "batch generation",
+    "nano banana 3",
+    "transparent background",
+    "inpainting",
+    "image layers",
+    "upscale"
   ],
   "skills": [
     "./SKILL.md"
