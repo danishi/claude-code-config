@@ -69,12 +69,17 @@ AI image generation using Codex CLI's built-in image_gen tool:
 
 ### nanobanana Skill
 
-AI image generation using Google Gemini (Nano Banana Pro / Nano Banana 2.1):
+AI image generation using Google Gemini Nano Banana 3 (Pro / 2.1 / 2 selectable with `--model`):
 
 - **Text-to-Image** - Generate images from text prompts
-- **Image Editing** - Transform existing images with natural language instructions
-- **Aspect Ratios** - 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9
-- **High Resolution** - Standard, 2K, and 4K output
+- **Image Editing** - Transform existing images with natural language instructions (up to 14 references)
+- **Aspect Ratios** - 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, plus 1:4, 4:1, 1:8, 8:1
+- **High Resolution** - 1K, 2K, 4K, and 8K output (custom `WIDTHxHEIGHT` on Vertex AI)
+- **Transparent Background** - Native PNG alpha for stickers, logos, and cut-outs
+- **Hard-mask Editing** - Pixel-locked inpainting with a black/white PNG mask
+- **Layer Decomposition** - Split an image into 3-6 full-canvas RGBA layers
+- **Upscaling / SVG** - Direct upscaling to 2K-8K and editable SVG output
+- **Thinking Levels / Grounding** - `minimal` / `medium` / `high`, Google Search and Image Search
 - **Batch Generation** - Generate multiple images with parallel execution support
 - **Prompt Reference** - Built-in prompt templates and best practices
 
@@ -327,7 +332,7 @@ See [skills/codex-imagegen/SKILL.md](skills/codex-imagegen/SKILL.md) for full do
 
 **Prerequisites:**
 ```bash
-pip install google-genai pillow
+pip install -U "google-genai>=3.8.0" pillow
 export GEMINI_API_KEY="your-api-key"  # Get from https://aistudio.google.com/apikey
 ```
 
@@ -339,6 +344,13 @@ python3 <skill_dir>/scripts/generate.py "a cute robot mascot, pixel art style" -
 **Edit an existing image:**
 ```bash
 python3 <skill_dir>/scripts/generate.py "make the background blue" -i input.jpg -o output.png
+```
+
+**Transparent sticker / layers / upscale (Nano Banana 3):**
+```bash
+python3 <skill_dir>/scripts/generate.py "die-cut sticker of a cat" --background transparent -o cat.png
+python3 <skill_dir>/scripts/generate.py "split into layers" -i poster.png --layers 4 -o poster.png
+python3 <skill_dir>/scripts/generate.py --upscale -i small.jpg --size 4K -o big.png
 ```
 
 **Batch generation:**
