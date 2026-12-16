@@ -124,12 +124,19 @@ whether this video has BGM:
 
 ```bash
 python <lyria>/scripts/generate.py \
-  "calm ambient piano, gentle pads, hopeful, instrumental" \
-  --pro -o <project>/public/audio/bgm.mp3
+  "calm ambient piano, gentle pads, hopeful" \
+  --instrumental --duration <video seconds> -o <project>/public/audio/bgm.mp3
 ```
 
-- Use `--pro` for a full-length track that covers the whole video; `--clip` for
-  short loops. Keep BGM `volume` low (≈0.2) so narration stays intelligible.
+- Lyria 4 (the default) renders 45 s to 5 min: set `--duration` to the video
+  length so one track covers the whole timeline. For a video shorter than
+  45 s, use `--model 4 --duration 45` and trim the BGM in Remotion (a
+  `--duration` under 45 would route to Lyria 3 Clip, which is fixed at ~30 s
+  and too short for a 31-44 s video).
+- To fix one part of the BGM (e.g. a drop that lands on narration), edit it
+  instead of regenerating: `--edit-from <project>/public/audio/bgm.json
+  "Between 0:20 and 0:35, make the arrangement sparse and quiet"`.
+- Keep BGM `volume` low (≈0.2) so narration stays intelligible.
 
 ## 4. Narration / voiceover (gemini-tts)
 

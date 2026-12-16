@@ -1,7 +1,7 @@
 {
   "name": "lyria",
-  "version": "1.1.0",
-  "description": "Generate music files using Google Gemini Lyria. Auto-selects the model by request/purpose: Lyria 3.5 for full-length structured songs with lyrics, Lyria 3 Clip for 30s clips, loops, and jingles. Supports genre/mood/instrument prompting, song-structure tags, MP3/WAV output. Works with Gemini Developer API and Vertex AI.",
+  "version": "2.0.0",
+  "description": "Generate and edit music files using Google Gemini Lyria. Lyria 4 by default: 45s-5min songs at 48 kHz (MP3/WAV), song plan + lyrics, instrumental audio references, and multi-turn editing (extend, inpaint, insert, lyrics rewrite/translate, stem isolate/remove/add/swap, genre change). Routes to Lyria 3 Clip for 30s clips, loops and jingles, and to Lyria 3.5 for image-to-music.",
   "author": {
     "name": "danishi"
   },
@@ -11,12 +11,15 @@
   "keywords": [
     "generate music",
     "create music",
+    "edit music",
     "lyria",
+    "lyria 4",
     "lyria 3",
     "gemini music",
     "AI music",
     "song generation",
-    "music generation"
+    "music generation",
+    "stem editing"
   ],
   "skills": [
     "./SKILL.md"

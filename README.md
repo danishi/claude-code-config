@@ -85,14 +85,15 @@ AI image generation using Google Gemini Nano Banana 3 (Pro / 2.1 / 2 selectable 
 
 ### lyria Skill
 
-AI music generation using Google Gemini Lyria (Lyria 3.5 / Lyria 3 Clip):
+AI music generation and editing using Google Gemini Lyria (Lyria 4 / Lyria 3.5 / Lyria 3 Clip):
 
-- **Auto Model Selection** - Picks Lyria 3.5 or Clip based on the request / purpose
-- **Lyria 3.5** - Full-length songs (≈ a couple of minutes) with verses, choruses, bridges, and lyrics
-- **Lyria 3 Clip** - 30-second clips, loops, jingles, and quick previews (fast iteration)
-- **Rich Prompting** - Genre, mood, instruments, tempo, vocals, and song-structure tags
-- **Output Formats** - MP3 (default) and WAV (Lyria 3.5), stereo
-- **Prompt Reference** - Built-in prompt templates by genre and song structure
+- **Lyria 4 by Default** - 45 s to 5 min songs at 48 kHz with a timestamped song plan and lyrics
+- **Audio Reference** - Turn an instrumental loop, stem, or groove into a full song
+- **Multi-turn Editing** - Extend, inpaint a time range, replace / insert sections, rewrite or translate lyrics, isolate / remove / add / swap stems, genre change (chained via sidecar JSON)
+- **Smart Routing** - Lyria 3 Clip for 30 s clips, loops, and jingles (Lyria 4 starts at ~45 s); Lyria 3.5 for image-to-music (Lyria 4 has no image input)
+- **Prompt Controls** - Duration, BPM, key, instrumental, and custom lyrics files
+- **Output Formats** - MP3 (default) and WAV 48 kHz (Lyria 4)
+- **Prompt Reference** - Genre templates, song-plan structure, audio-reference and edit recipes
 
 ### gemini-tts Skill
 
@@ -368,19 +369,25 @@ pip install google-genai
 export GEMINI_API_KEY="your-api-key"  # Get from https://aistudio.google.com/apikey
 ```
 
-**Generate music (auto-selects model):**
+**Generate a song (Lyria 4):**
 ```bash
 python3 <skill_dir>/scripts/generate.py "lofi hip hop, mellow piano, rainy night" -o track.mp3
 ```
 
-**Force a short clip (loops / jingles):**
+**Build a song from an instrumental clip:**
 ```bash
-python3 <skill_dir>/scripts/generate.py "upbeat synthwave jingle, 80s, short loop" --clip -o jingle.mp3
+python3 <skill_dir>/scripts/generate.py "full funk song on this groove, slap bass, male vocals" --audio drums.wav -o funk.mp3
 ```
 
-**Force a full-length song (with structure tags and lyrics):**
+**Edit the track (uses the `track.json` sidecar written next to the audio):**
 ```bash
-python3 <skill_dir>/scripts/generate.py "[Verse] city lights fade [Chorus] we are still alive, full pop ballad" --pro -o song.mp3
+python3 <skill_dir>/scripts/generate.py "Extend the end by 30 seconds with a final chorus" --edit-from track.json -o track_v2.mp3
+```
+
+**Short clip / jingle (routes to Lyria 3 Clip) and image-to-music (routes to Lyria 3.5):**
+```bash
+python3 <skill_dir>/scripts/generate.py "upbeat synthwave jingle, 80s" -o jingle.mp3
+python3 <skill_dir>/scripts/generate.py "soundtrack for this photo" --image beach.jpg -o beach.mp3
 ```
 
 See [skills/lyria/SKILL.md](skills/lyria/SKILL.md) for full documentation and options.
