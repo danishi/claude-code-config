@@ -27,7 +27,7 @@ Personal repository for managing Claude Code settings, plugins, and development 
     ├── veo/                   # AI video generation skill (Vertex AI)
     ├── video-composer/        # Remotion video orchestration skill
     ├── neon-tech-visuals/     # Code-only neon tech video skill (GLSL)
-    ├── izakaya-search/        # Japanese restaurant search skill
+    ├── live-photo/            # iPhone Live Photo maker (macOS)
     └── skill-packager/        # Skill packaging utility
 ```
 
@@ -154,16 +154,16 @@ Abstract neon tech videos made entirely from code (no generative image/video AI)
 - **Config-driven** - Palettes, speed, warp, density, aspect ratio (16:9 / 9:16 / 1:1), and quality presets (`standard` / `high` / `max`)
 - **Preview Loop** - Half-resolution contact sheet, resumable time-boxed rendering, and brightness / loudness checks on the final MP4
 
-### izakaya-search Skill
+### live-photo Skill
 
-Search and recommend izakaya and restaurants for group dining:
+Turn a video into an iPhone Live Photo for a moving lock screen wallpaper (macOS):
 
-- **Interactive Interview** - Asks about area, party size, budget, and preferences
-- **Multi-site Search** - Searches Tabelog, Hot Pepper, Gurunavi, and Google Maps in parallel
-- **Composite Ratings** - Weighted scores (Google Maps 45%, Tabelog 35%, Hot Pepper 20%)
-- **Fake Review Detection** - Detects and penalizes suspected sakura reviews on Google Maps
-- **Quick Booking** - Provides reservation links, course info, and Google Maps directions
-- **Search Reference** - Built-in query templates by occasion, cuisine, and features
+- **Video to Live Photo** - Trims a clip and writes a HEIC + MOV pair that iOS recognizes as one Live Photo
+- **Wallpaper Motion** - Re-encodes to 60 fps HEVC (VideoToolbox frame interpolation for 24/30 fps sources) and writes the `live-photo-info` / `still-image-time` metadata tracks iOS checks before allowing lock screen motion
+- **No Extra Packages** - Everything after the ffmpeg trim runs on macOS AVFoundation / VideoToolbox / ImageIO through a small Swift script
+- **Lock Screen Ready** - `--portrait` center-crops to 1080x1920; key photo time and clip range are configurable
+- **Create from a Subject** - Optionally generates a photoreal still with nanobanana and animates it with gemini-omni
+- **Delivery Guide** - Verification commands and AirDrop / lock screen setup steps
 
 ### skill-packager Skill
 
@@ -229,7 +229,7 @@ claude plugin install gemini-omni
 claude plugin install veo
 claude plugin install video-composer
 claude plugin install neon-tech-visuals
-claude plugin install izakaya-search
+claude plugin install live-photo
 claude plugin install skill-packager
 ```
 
@@ -246,7 +246,7 @@ npx skills add danishi/claude-code-config --skill gemini-omni
 npx skills add danishi/claude-code-config --skill veo
 npx skills add danishi/claude-code-config --skill video-composer
 npx skills add danishi/claude-code-config --skill neon-tech-visuals
-npx skills add danishi/claude-code-config --skill izakaya-search
+npx skills add danishi/claude-code-config --skill live-photo
 npx skills add danishi/claude-code-config --skill pdf-editor
 npx skills add danishi/claude-code-config --skill skill-packager
 ```
@@ -525,23 +525,36 @@ python3 <skill_dir>/scripts/build.py finish  config.json work out.mp4
 
 See [skills/neon-tech-visuals/SKILL.md](skills/neon-tech-visuals/SKILL.md) for full documentation and options.
 
-### izakaya-search Skill
+### live-photo Skill
 
-**Invoke the skill in Claude Code:**
+**Prerequisites:**
+```bash
+# macOS with ffmpeg and the Swift toolchain
+brew install ffmpeg
+xcode-select --install
 ```
-/izakaya-search
+
+**Trigger with natural language:**
+```
+"Turn this video into a Live Photo"
+"Make a moving lock screen wallpaper of a campfire"
 ```
 
-Claude will interactively ask about area, party size, budget, and preferences, then search multiple gourmet sites and present restaurant recommendations with composite ratings and reservation links.
+**Or run the script directly:**
+```bash
+bash <skill_dir>/scripts/make_live_photo.sh -i src.mp4 -n Campfire -s 2.0 -d 2.5 -k 1.0 --portrait
+```
 
-See [skills/izakaya-search/SKILL.md](skills/izakaya-search/SKILL.md) for full documentation and options.
+AirDrop the resulting `IMG_<name>.HEIC` and `IMG_<name>.MOV` to the iPhone together so Photos saves them as a single Live Photo.
+
+See [skills/live-photo/SKILL.md](skills/live-photo/SKILL.md) for full documentation and options.
 
 ### skill-packager Skill
 
 **Trigger with natural language:**
 ```
 "Package the nanobanana skill into a .skill file"
-"Bundle my izakaya-search skill for distribution"
+"Bundle my live-photo skill for distribution"
 ```
 
 Claude will list the files to be included, exclude caches and OS metadata, and create `~/Desktop/<skill-name>.skill`. The resulting archive is ready to share or install via Claude Desktop.
